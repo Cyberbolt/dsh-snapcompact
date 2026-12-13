@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Session, SessionId } from '@deepseek-ai/dsh-session';
+import { SessionId } from '@deepseek-ai/dsh-session';
 import { createAssistantMessage, createUserMessage, ToolCallId } from '@deepseek-ai/dsh-llm';
 import type { SessionEvent } from '@deepseek-ai/dsh-session';
 import { SnapcompactEngine } from '../../src/compaction/engine.js';
@@ -9,6 +9,7 @@ import { snapcompact } from '../../src/compaction/methods/snapcompact.js';
 import { resolveConfig } from '../../src/config.js';
 import type * as RendererModule from '../../src/rendering/worker-client.js';
 import { createHarness } from '../fixtures/harness.js';
+import { rehydrateSession } from '../fixtures/session.js';
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -72,7 +73,7 @@ describe('native region transaction with plugin candidates', () => {
     ).toBe(true);
     // The native constructor is the validator for externally serialized session events.
     const seed = JSON.parse(JSON.stringify(test.session.snapshotEvents())) as SessionEvent[];
-    const restored = Session.create(SessionId('session-restored-text'), seed);
+    const restored = await rehydrateSession(test.ctx, SessionId('session-restored-text'), seed);
     expect(restored.deriveMessages()).toEqual(test.session.deriveMessages());
     const events = test.session.snapshotEvents();
     expect(events.filter((event) => event.type === 'compaction/start')).toHaveLength(1);

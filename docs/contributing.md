@@ -2,7 +2,7 @@
 
 [简体中文](zh/contributing.md)
 
-Snapcompact is a DSH plugin: it hands one compaction candidate to the host's native transaction and never replaces that transaction. Development needs Node.js 24+ and pnpm 11.
+Snapcompact is a DSH plugin: it hands one compaction candidate to the host's native transaction and never replaces that transaction. Development needs Node.js 24.22.3+ (or 26.13.1+) and pnpm 11.
 
 ## Setup
 

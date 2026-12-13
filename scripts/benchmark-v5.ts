@@ -1,7 +1,7 @@
 import { Context } from '@deepseek-ai/cordis';
 import { LlmRuntime } from '@deepseek-ai/dsh-llm';
 import type { ContentBlock, Message } from '@deepseek-ai/dsh-llm';
-import { Session, SessionId } from '@deepseek-ai/dsh-session';
+import { SessionId } from '@deepseek-ai/dsh-session';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -26,6 +26,7 @@ import { prepareV5Arms, runV5Suite } from '../dist/evaluation/v5/runner.js';
 import type { V5ArmInput } from '../dist/evaluation/v5/runner.js';
 import type { V5Preparation } from '../dist/evaluation/v5/types.js';
 import { renderV5Report } from '../dist/evaluation/v5/report.js';
+import { createSession, provideTestSessionProjections } from '../tests/fixtures/session.ts';
 
 type Split = 'dev' | 'test';
 
@@ -322,7 +323,8 @@ async function main(): Promise<void> {
   ctx.reflect.provide('attachments', attachments);
   ctx.reflect.provide('sessions', { flush: async () => true });
   ctx.reflect.provide('tokenMeter', createMeter());
-  const session = Session.create(SessionId('session-v5-' + Date.now()));
+  provideTestSessionProjections(ctx);
+  const session = await createSession(ctx, SessionId('session-v5-' + Date.now()));
   session.append('request/header', {
     header: { config: { provider: options.provider, model: options.model } },
     reason: 'initial',

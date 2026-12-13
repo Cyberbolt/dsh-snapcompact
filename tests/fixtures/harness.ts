@@ -14,12 +14,14 @@ import type {
   FileAttachmentRef,
   ImageRequestTarget,
 } from '@deepseek-ai/dsh-attachment';
-import { Session, SessionId } from '@deepseek-ai/dsh-session';
+import { SessionId } from '@deepseek-ai/dsh-session';
+import type { Session } from '@deepseek-ai/dsh-session';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { PNG } from 'pngjs';
+import { createSession, provideTestSessionProjections } from './session.js';
 
 /** Real disk bytes with a deliberately small, deterministic host policy; no provider I/O. */
 export class DiskAttachments {
@@ -113,7 +115,8 @@ export class TestAdapter extends LlmAdapter {
     return {
       width: Math.max(1, Math.round(image.width * this.targetScale)),
       height: Math.max(1, Math.round(image.height * this.targetScale)),
-      maxBytes: 1024 * 1024,
+      maxImageBytes: 1024 * 1024,
+      imageTargetBytes: 768 * 1024,
     };
   }
   override async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
@@ -206,7 +209,8 @@ export async function createHarness(model = 'vision'): Promise<{
       };
     },
   });
-  const session = Session.create(SessionId(`session-test-${crypto.randomUUID()}`));
+  provideTestSessionProjections(ctx);
+  const session = await createSession(ctx, SessionId(`session-test-${crypto.randomUUID()}`));
   session.append('request/header', {
     header: { config: { provider: 'test', model } },
     reason: 'initial',

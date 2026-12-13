@@ -196,7 +196,8 @@ export class OpenCodeAdapter extends LlmAdapter {
     return {
       width: image.width,
       height: image.height,
-      maxBytes: 16 * 1024 * 1024,
+      maxImageBytes: 16 * 1024 * 1024,
+      imageTargetBytes: 12 * 1024 * 1024,
     };
   }
 

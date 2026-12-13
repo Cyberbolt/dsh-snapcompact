@@ -7,7 +7,7 @@
 [![npm](https://img.shields.io/npm/v/dsh-snapcompact?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-snapcompact)
 [![downloads](https://img.shields.io/npm/dt/dsh-snapcompact?logo=npm&label=downloads)](https://www.npmjs.com/package/dsh-snapcompact)
 [![license](https://img.shields.io/badge/license-MIT-2ea44f)](https://github.com/Cyberbolt/dsh-snapcompact/blob/main/LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.2.x-1f485c)](https://github.com/Cyberbolt/dsh-snapcompact#install)
+[![DSH](https://img.shields.io/badge/DSH-0.3.x-1f485c)](https://github.com/Cyberbolt/dsh-snapcompact#install)
 [![stars](https://img.shields.io/github/stars/Cyberbolt/dsh-snapcompact?style=flat&logo=github&label=stars)](https://github.com/Cyberbolt/dsh-snapcompact)
 
 **A DeepSeek Harness context compaction plugin: renders DSH session history as images instead of text summaries, keeping more information while using fewer tokens.**
@@ -20,7 +20,7 @@ The plugin suits long-running sessions that keep coming back to earlier details.
 
 ## Install
 
-Requires DSH `0.2.x` and Node.js 24+.
+Requires DSH `0.3.x` and Node.js 24.22.3+ (or 26.13.1+).
 
 1. Open **Plugins → Add plugin**.
 2. Install `dsh-snapcompact`.

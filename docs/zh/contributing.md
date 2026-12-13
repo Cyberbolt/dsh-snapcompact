@@ -2,7 +2,7 @@
 
 [English](../contributing.md)
 
-Snapcompact 是一个 DSH 插件：它只向宿主的原生事务提交一个压缩候选，从不替换该事务。开发需要 Node.js 24+ 和 pnpm 11。
+Snapcompact 是一个 DSH 插件：它只向宿主的原生事务提交一个压缩候选，从不替换该事务。开发需要 Node.js 24.22.3+（或 26.13.1+）和 pnpm 11。
 
 ## 准备
 
