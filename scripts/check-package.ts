@@ -18,7 +18,7 @@ const manifest = z
   .object({
     name: z.literal('dsh-snapcompact'),
     version: z.string(),
-    engines: z.object({ node: z.literal('>=24'), dsh: z.string() }),
+    engines: z.object({ node: z.string(), dsh: z.string() }),
     peerDependencies: z.record(z.string(), z.string()),
     devDependencies: z.record(z.string(), z.string()),
     dsh: z.object({ bundle: z.object({ patch: z.string() }) }),
@@ -26,6 +26,12 @@ const manifest = z
   })
   .passthrough()
   .parse(JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8')));
+
+assert.equal(
+  manifest.engines.node,
+  '^24.22.3 || >=26.13.1',
+  'engines.node must match the Node.js line DSH 0.3 requires',
+);
 
 // package.json cannot import the claim, so the manifest is checked against the
 // single source instead of both drifting. A passing claim is a bounded caret
@@ -95,7 +101,7 @@ for (const path of required) {
 }
 // The prose cannot import the claim either, so both languages must name the
 // supported line and must not pin the bare baseline. A pinned host version
-// would age with every DSH patch; the line alone lets a 0.2.x release install
+// would age with every DSH patch; the line alone lets a 0.3.x release install
 // without a documentation edit.
 for (const path of [
   'README.md',

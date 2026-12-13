@@ -5,14 +5,27 @@ import { missingHostCapabilities } from './host-contract.js';
 /** A fake Cordis context exposing exactly the services the plugin calls. */
 function hostContext(overrides: Record<string, unknown> = {}): Context {
   const table: Record<string, unknown> = {
-    llm: { stream: () => undefined, resolveModelInfo: async () => undefined },
+    llm: {
+      stream: () => undefined,
+      resolveModelInfo: async () => undefined,
+      imageRequestPricing: () => undefined,
+      imageRequestTarget: () => undefined,
+    },
     tokenMeter: { measure: () => undefined, estimateMessage: () => 0 },
     attachments: {
       saveFile: async () => undefined,
       readFileStream: async function* () {},
-      imageLimits: { maxImagesPerMessage: 20 },
+      saveImages: async () => [],
+      readImage: async () => undefined,
+      imageLimits: {
+        maxImagesPerMessage: 20,
+        maxMessageImageBytes: 16 * 1024 * 1024,
+        maxImageBytes: 16 * 1024 * 1024,
+        maxImageDimension: 4096,
+        maxImagePixels: 4 * 1024 * 1024,
+      },
     },
-    sessionProjections: { register: async () => undefined },
+    sessionProjections: { register: async () => ({ stateOf: () => undefined }) },
     tools: { register: () => undefined },
     commands: { register: () => undefined },
     ...overrides,
@@ -31,7 +44,11 @@ describe('host contract probe', () => {
 
   it('names the exact method that disappeared', () => {
     const context = hostContext({ llm: { stream: () => undefined } });
-    expect(missingHostCapabilities(context)).toEqual(['llm.resolveModelInfo']);
+    expect(missingHostCapabilities(context)).toEqual([
+      'llm.resolveModelInfo',
+      'llm.imageRequestPricing',
+      'llm.imageRequestTarget',
+    ]);
   });
 
   it('requires the nested image limit to be a number', () => {
@@ -39,11 +56,17 @@ describe('host contract probe', () => {
       attachments: {
         saveFile: async () => undefined,
         readFileStream: async function* () {},
+        saveImages: async () => [],
+        readImage: async () => undefined,
         imageLimits: {},
       },
     });
     expect(missingHostCapabilities(context)).toEqual([
       'attachments.imageLimits.maxImagesPerMessage',
+      'attachments.imageLimits.maxMessageImageBytes',
+      'attachments.imageLimits.maxImageBytes',
+      'attachments.imageLimits.maxImageDimension',
+      'attachments.imageLimits.maxImagePixels',
     ]);
   });
 });

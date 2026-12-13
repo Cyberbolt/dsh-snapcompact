@@ -27,7 +27,14 @@ function userOverrides(ctx: Context): UserSettings | undefined {
   }
 }
 
-export const inject = ['llm', 'tokenMeter', 'sessions', 'attachments', 'commands'];
+export const inject = [
+  'llm',
+  'tokenMeter',
+  'sessions',
+  'sessionProjections',
+  'attachments',
+  'commands',
+];
 
 /** Composition root: domain modules never reach into the active profile or its YAML. */
 export async function apply(ctx: Context, input: unknown): Promise<void> {

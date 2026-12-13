@@ -15,13 +15,23 @@ interface Requirement {
 }
 
 const REQUIREMENTS: readonly Requirement[] = [
-  { service: 'llm', methods: ['stream', 'resolveModelInfo'] },
+  {
+    service: 'llm',
+    methods: ['stream', 'resolveModelInfo', 'imageRequestPricing', 'imageRequestTarget'],
+  },
   { service: 'tokenMeter', methods: ['measure', 'estimateMessage'] },
   {
     service: 'attachments',
-    methods: ['saveFile', 'readFileStream'],
-    numbers: ['imageLimits.maxImagesPerMessage'],
+    methods: ['saveFile', 'readFileStream', 'saveImages', 'readImage'],
+    numbers: [
+      'imageLimits.maxImagesPerMessage',
+      'imageLimits.maxMessageImageBytes',
+      'imageLimits.maxImageBytes',
+      'imageLimits.maxImageDimension',
+      'imageLimits.maxImagePixels',
+    ],
   },
+  { service: 'sessionProjections', methods: ['register'] },
   { service: 'commands', methods: ['register'] },
 ];
 

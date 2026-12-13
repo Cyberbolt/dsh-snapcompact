@@ -4,34 +4,34 @@
  * `DSH_BASELINE_VERSION` is the host release this build targets: the floor of
  * the published range, the version the dev dependencies and the preset fixtures
  * pin, and the first leg of CI's install check. It is not "the newest verified
- * host": CI also install-checks the newest published 0.2.x release (`latest`),
- * and that host must install without moving this value. A bare copy of it in
- * prose would age with every DSH patch, so the documents state
+ * host": CI also install-checks the newest published 0.3.x prerelease on the
+ * `next` tag, and that host must install without moving this value. A bare copy
+ * of it in prose would age with every DSH patch, so the documents state
  * {@link DSH_COMPAT_RANGE} only and point here for the exact floor.
  *
  * `DSH_COMPAT_RANGE` widens the baseline into a bounded range the host's own
  * semver gate accepts: the floor is the baseline and the caret ceiling is the
- * next minor line, so a 0.2.x patch can install without an exact-version
- * exemption while a 0.3 release is still rejected until it has been verified
- * and the range widened deliberately.
+ * next minor line, so a 0.3.x patch or prerelease can install without an
+ * exact-version exemption while a 0.4 release is still rejected until it has
+ * been verified and the range widened deliberately.
  *
  * The host evaluates the range with `semver.satisfies(runtime, range,
- * { includePrerelease: true })`: with that flag `^0.2.2-rc.1` accepts
- * `0.2.2-rc.2` and `0.2.3-rc.1` and rejects `0.3.0-rc.1`.
+ * { includePrerelease: true })`: with that flag `^0.3.0-rc.1` accepts
+ * `0.3.0-rc.2` and `0.3.1` and rejects `0.4.0-rc.1`.
  *
  * Change the baseline only when the supported window changes — dropping an old
  * minor or opening a new one — never to record a passing install check, and
  * never replace the caret range with an exact point or an unbounded `>=`.
  */
-export const DSH_BASELINE_VERSION = '0.2.2-rc.1';
+export const DSH_BASELINE_VERSION = '0.3.0-rc.1';
 
 /** Published `engines.dsh` and every `@deepseek-ai/dsh*` peer range. */
 export const DSH_COMPAT_RANGE = `^${DSH_BASELINE_VERSION}`;
 
 /**
- * The supported DSH line as prose names it: `0.2.x`.
+ * The supported DSH line as prose names it: `0.3.x`.
  *
- * README states this line, never a release, so a 0.2.x patch ships without a
+ * README states this line, never a release, so a 0.3.x patch ships without a
  * documentation edit. The range and its exact floor belong to the manifest and
  * `docs/configuration.md`.
  */
@@ -131,8 +131,8 @@ export function compatibilityProblems(claim: DshCompatibilityClaim): readonly st
 /**
  * Problems with a document's DSH compatibility prose.
  *
- * Documents name the supported line (`0.2.x`), never a release: a pinned host
- * version is the claim that ages badly ("verified on `0.2.2-rc.1`) and the
+ * Documents name the supported line (`0.3.x`), never a release: a pinned host
+ * version is the claim that ages badly ("verified on `0.3.0-rc.1`) and the
  * reason a DSH patch release used to require a documentation edit. The range is
  * stripped before the baseline check, so a reference may still quote it.
  */

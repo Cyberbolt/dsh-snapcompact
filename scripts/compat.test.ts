@@ -43,13 +43,13 @@ describe('DSH compatibility claim', () => {
 
   it('rejects a range whose floor is not the baseline', () => {
     const problems = compatibilityProblems(
-      claim({ range: '^0.2.3-rc.1', enginesDsh: '^0.2.3-rc.1' }),
+      claim({ range: '^0.3.1-rc.1', enginesDsh: '^0.3.1-rc.1' }),
     );
     expect(problems.join('\n')).toContain('bounded caret range');
   });
 
   it('rejects engines.dsh that disagrees with the single source', () => {
-    const problems = compatibilityProblems(claim({ enginesDsh: '^0.2.2' }));
+    const problems = compatibilityProblems(claim({ enginesDsh: '^0.3.0' }));
     expect(problems.join('\n')).toContain('engines.dsh is');
   });
 
@@ -106,13 +106,13 @@ describe('DSH compatibility claim', () => {
 
 describe('DSH compatibility prose', () => {
   it('derives the supported line from the baseline', () => {
-    expect(DSH_SUPPORT_LINE).toBe('0.2.x');
+    expect(DSH_SUPPORT_LINE).toBe('0.3.x');
   });
 
   it('accepts a README that names the line only', () => {
-    expect(documentationProblems(`Requires DSH \`${DSH_SUPPORT_LINE}\` and Node.js 24+.`)).toEqual(
-      [],
-    );
+    expect(
+      documentationProblems(`Requires DSH \`${DSH_SUPPORT_LINE}\` and Node.js 24.22.3+.`),
+    ).toEqual([]);
   });
 
   it('accepts a reference that quotes the range next to the line', () => {
@@ -121,7 +121,7 @@ describe('DSH compatibility prose', () => {
   });
 
   it('rejects a document that names no line', () => {
-    const problems = documentationProblems('Requires DSH 0.2 and Node.js 24+.');
+    const problems = documentationProblems('Requires DSH 0.3 and Node.js 24.22.3+.');
     expect(problems.join('\n')).toContain('is not stated');
   });
 
