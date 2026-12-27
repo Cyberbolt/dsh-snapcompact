@@ -38,7 +38,7 @@ jobs:
 
   # Prove the published compatibility range with a real installation, not a
   # manifest comparison. The pinned leg is the exact host this build was
-  # verified on; the next leg proves the declared 0.3.x range against the
+  # verified on; the next leg proves the declared 0.4.x range against the
   # newest published prerelease host. When next moves to a new minor the host
   # rejects the package and this leg fails on purpose: verify that host, widen
   # the range and publish a new plugin version instead of loosening the
@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh: ['0.3.0-rc.1', 'next']
+        dsh: ['0.4.0-rc.1', 'next']
     steps:
       - uses: actions/checkout@v4
 

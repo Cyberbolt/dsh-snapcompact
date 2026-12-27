@@ -30,7 +30,7 @@ const manifest = z
 assert.equal(
   manifest.engines.node,
   '^24.22.3 || >=26.13.1',
-  'engines.node must match the Node.js line DSH 0.3 requires',
+  'engines.node must match the Node.js line DSH 0.4 requires',
 );
 
 // package.json cannot import the claim, so the manifest is checked against the
@@ -101,7 +101,7 @@ for (const path of required) {
 }
 // The prose cannot import the claim either, so both languages must name the
 // supported line and must not pin the bare baseline. A pinned host version
-// would age with every DSH patch; the line alone lets a 0.3.x release install
+// would age with every DSH patch; the line alone lets a 0.4.x release install
 // without a documentation edit.
 for (const path of [
   'README.md',

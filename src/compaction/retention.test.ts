@@ -4,10 +4,31 @@ import { toNativePolicy } from '../config.js';
 import { collectPolicyViabilityProblems } from './budget.js';
 import { retentionOrigin, TAIL_SHARE_OF_TRIGGER, withDerivedRetention } from './retention.js';
 
+const BASE_CONFIG: ResolvedConfig = {
+  thresholdRatio: 0.9,
+  headroomTokens: 32_768,
+  retainTail: true,
+  retainRatio: 0.18,
+  quoteRatio: 0.16,
+  quoteTokens: 32_768,
+  quoteBeforeSummary: false,
+  includeFailedToolCalls: false,
+  summarizationProvider: '',
+  summarizationModel: '',
+  maxTokens: 65_536,
+  minSummaryTokens: 16_384,
+  maxSummaryOmissions: 3,
+  summaryToolResultLimits: { thresholdChars: 2_048, headChars: 1_536, tailChars: 448 },
+  maxPressureFailures: 3,
+  maxOverflowRetries: 1,
+  modelPolicies: [],
+  auto: true,
+};
+
 describe('derived retained tail', () => {
-  it('leaves an unconfigured policy to the native defaults', () => {
-    expect(withDerivedRetention({})).toEqual({});
-    expect(toNativePolicy({})).toEqual({});
+  it('derives the default 0.9 trigger tail and pins native tail retention', () => {
+    expect(withDerivedRetention({})).toEqual({ retainRatio: 0.18 });
+    expect(toNativePolicy({})).toEqual({ retainRatio: 0.18, retainTail: true });
   });
 
   it('derives one fifth of the trigger ratio', () => {
@@ -70,15 +91,17 @@ describe('derived retained tail', () => {
     expect(toNativePolicy({ thresholdRatio: 0.6 })).toEqual({
       thresholdRatio: 0.6,
       retainRatio: 0.12,
+      retainTail: true,
     });
     expect(toNativePolicy({ thresholdRatio: 0.8, retainTokens: 1_024 })).toEqual({
       thresholdRatio: 0.8,
       retainTokens: 1_024,
+      retainTail: true,
     });
   });
 
   it('classifies the authored retention for status output', () => {
-    expect(retentionOrigin({}, 'a', 'b')).toBe('native');
+    expect(retentionOrigin({}, 'a', 'b')).toBe('auto');
     expect(retentionOrigin({ thresholdRatio: 0.8 }, 'a', 'b')).toBe('auto');
     expect(retentionOrigin({ thresholdRatio: 0.8, retainRatio: 0.03 }, 'a', 'b')).toBe('explicit');
     expect(
@@ -105,17 +128,12 @@ describe('derived retained tail', () => {
 
   it('leaves a very low YAML threshold to the usefulness guard', () => {
     const retainRatio = withDerivedRetention({ thresholdRatio: 0.1 }).retainRatio ?? 0;
+    const { retainRatio: _retainRatio, ...withoutRatio } = BASE_CONFIG;
+    void _retainRatio;
     const resolved: ResolvedConfig = {
+      ...withoutRatio,
       thresholdRatio: 0.1,
-      headroomTokens: 65_536,
       retainRatio,
-      summarizationProvider: '',
-      summarizationModel: '',
-      maxTokens: 65_536,
-      compactionRetries: 1,
-      maxOverflowRetries: 1,
-      modelPolicies: [],
-      auto: true,
     };
     expect(collectPolicyViabilityProblems(resolved, 0.1)).toHaveLength(1);
   });

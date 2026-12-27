@@ -12,11 +12,19 @@ import {
 const BASE_CONFIG: ResolvedConfig = {
   thresholdRatio: 0.8,
   headroomTokens: 65_536,
+  retainTail: true,
   retainRatio: 0.16,
+  quoteRatio: 0.16,
+  quoteTokens: 32_768,
+  quoteBeforeSummary: false,
+  includeFailedToolCalls: false,
   summarizationProvider: '',
   summarizationModel: '',
   maxTokens: 65_536,
-  compactionRetries: 1,
+  minSummaryTokens: 16_384,
+  maxSummaryOmissions: 3,
+  summaryToolResultLimits: { thresholdChars: 2_048, headChars: 1_536, tailChars: 448 },
+  maxPressureFailures: 3,
   maxOverflowRetries: 1,
   modelPolicies: [],
   auto: true,
@@ -47,9 +55,9 @@ describe('trigger budget display', () => {
     });
     expect(resolvePressureBudget(BASE_CONFIG, 100_000, 8_192)).toEqual({
       kind: 'ok',
-      thresholdTokens: 26_272,
+      thresholdTokens: 34_464,
       retainTokens: 14_689,
-      compactableTokens: 11_583,
+      compactableTokens: 19_775,
       retainTooLarge: false,
       messageBudgetTokens: 91_808,
     });
@@ -109,7 +117,7 @@ describe('status command text', () => {
     cleanups.push(fixture.dispose);
     const text = await formatStatus(
       fixture.ctx,
-      resolveConfig({}),
+      resolveConfig({ policy: { thresholdRatio: 0.8 } }),
       BASE_CONFIG,
       fixture.agent,
       new AbortController().signal,
@@ -118,7 +126,9 @@ describe('status command text', () => {
     expect(text).toContain('链预设：视觉优先（默认）');
     expect(text).toContain('200,000');
     expect(text).toContain('134,464');
-    expect(text).toContain('保留尾部：32,000 tokens（retainRatio 0.16；占窗口 16%）');
+    expect(text).toContain(
+      '保留尾部：32,000 tokens（自动 = 阈值 ÷ 5；retainRatio 0.16；占窗口 16%）',
+    );
     expect(text).toContain('可压空间：102,464 tokens（窗口 51%；阈值 − 保留尾部；下限 20,000）');
     expect(text).toContain(
       '收益门槛：源历史少于 2,000 tokens 时跳过压缩（guard.minSourceRatio 0.01）',
@@ -164,21 +174,18 @@ describe('status command text', () => {
   it('reports a disabled source floor and an absolute retained tail', async () => {
     const fixture = await createHarness();
     cleanups.push(fixture.dispose);
+    const { retainRatio: _retainRatio, ...withoutRatio } = BASE_CONFIG;
+    void _retainRatio;
     const absoluteRetention: ResolvedConfig = {
-      thresholdRatio: 0.8,
-      headroomTokens: 65_536,
+      ...withoutRatio,
       retainTokens: 16_000,
-      summarizationProvider: '',
-      summarizationModel: '',
-      maxTokens: 65_536,
-      compactionRetries: 1,
-      maxOverflowRetries: 1,
-      modelPolicies: [],
-      auto: true,
     };
     const text = await formatStatus(
       fixture.ctx,
-      resolveConfig({ guard: { minSourceRatio: 0, minCompactableRatio: 0 } }),
+      resolveConfig({
+        policy: { retainTokens: 16_000 },
+        guard: { minSourceRatio: 0, minCompactableRatio: 0 },
+      }),
       absoluteRetention,
       fixture.agent,
       new AbortController().signal,
@@ -215,5 +222,26 @@ describe('status command text', () => {
     );
     expect(text).toContain('自动压缩：关闭；可用 /compact 手动触发');
     expect(text).toContain('状态：未越过阈值；自动压缩已关闭');
+  });
+
+  it('shows the DSH 0.4 default trigger without deducting the output reservation', async () => {
+    const fixture = await createHarness();
+    cleanups.push(fixture.dispose);
+    const defaults: ResolvedConfig = {
+      ...BASE_CONFIG,
+      thresholdRatio: 0.9,
+      headroomTokens: 32_768,
+      retainRatio: 0.18,
+    };
+    const text = await formatStatus(
+      fixture.ctx,
+      resolveConfig({}),
+      defaults,
+      fixture.agent,
+      new AbortController().signal,
+    );
+    expect(text).toContain('触发阈值：167,232 tokens（配置 90%；受 headroom 限制后占窗口 84%）');
+    expect(text).toContain('保留尾部：36,000 tokens');
+    expect(text).toContain('可压空间：131,232 tokens');
   });
 });

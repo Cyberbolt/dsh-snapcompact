@@ -12,6 +12,8 @@ pnpm install --ignore-scripts
 
 包本身没有安装脚本。DSH 各包由宿主以 peer 依赖提供，因此开发安装只提供本地类型和集成测试模块。
 
+开发目标是 `scripts/compat.ts` 声明的 DSH 兼容基线。安装检查会把插件打包并挂载到一次性 profile 中，同时 CI 会对 `next` 标签上的最新 host 再跑一遍相同检查。
+
 ## 检查
 
 ```sh

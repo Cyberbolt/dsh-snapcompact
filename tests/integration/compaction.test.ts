@@ -191,7 +191,7 @@ describe('native region transaction with plugin candidates', () => {
       }),
     ];
     const context: MethodContext = {
-      input: { messages: sourceMessages },
+      input: { messages: sourceMessages, inputTokens: 100_000 },
       sourceMessages,
       sourceTokens: 100_000,
       checkpointTargetTokens: 50_000,
@@ -445,6 +445,61 @@ describe('native region transaction with plugin candidates', () => {
     }
   });
 
+  it('retains original tail messages under the DSH 0.4 default retention mode', async () => {
+    const harness = await createHarness();
+    const rendererModule: typeof RendererModule = await import(
+      /* @vite-ignore */ new URL('../../dist/rendering/worker-client.js', import.meta.url).href
+    );
+    const renderer = rendererModule.createRenderer();
+    try {
+      const engine = new SnapcompactEngine(
+        harness.ctx,
+        resolveConfig({
+          methodOrder: ['soft'],
+          policy: { auto: false, maxTokens: 2_048, thresholdRatio: 0.2 },
+        }),
+        renderer,
+        new AbortController().signal,
+      );
+      expect(engine.config.retainTail).toBe(true);
+      expect(engine.config.retainRatio).toBe(0.04);
+      for (let index = 1; index <= 8; index += 1) {
+        harness.appendText(longSource);
+        harness.session.append(
+          'assistant/message',
+          {
+            turn: index,
+            step: 1,
+            message: createAssistantMessage({
+              source: { provider: 'test', model: 'vision' },
+              content: [{ type: 'text', text: `Completed pass ${index}.` }],
+            }),
+            stream: [],
+          },
+          { surfaceOp: 'append' },
+        );
+      }
+      harness.session.append('request/header', {
+        header: { config: { provider: 'test', model: 'vision' } },
+        reason: 'initial',
+      });
+      harness.session.append('turn/start', { turn: 9 });
+      const before = harness.session.deriveMessages();
+      const tailIds = before.slice(-2).map((message) => message.id);
+      const result = await engine.compactIfNeeded(
+        harness.agent,
+        'pressure',
+        new AbortController().signal,
+      );
+      expect(result).not.toBeNull();
+      const afterIds = new Set(harness.session.deriveMessages().map((message) => message.id));
+      for (const id of tailIds) expect(afterIds.has(id)).toBe(true);
+    } finally {
+      await renderer.dispose();
+      await harness.dispose();
+    }
+  });
+
   it('skips a source below the guard floor before any method or model call', async () => {
     const test = await setup(['snapcompact', 'soft']);
     const source = test.appendText('Tiny history.');
@@ -463,6 +518,19 @@ describe('native region transaction with plugin candidates', () => {
   it('supports the native idle/manual maintenance entry without requiring an open turn', async () => {
     const test = await setup(['soft']);
     test.appendText(longSource);
+    test.session.append(
+      'assistant/message',
+      {
+        turn: 1,
+        step: 1,
+        message: createAssistantMessage({
+          source: { provider: 'test', model: 'vision' },
+          content: [{ type: 'text', text: 'Finished the long build analysis.' }],
+        }),
+        stream: [],
+      },
+      { surfaceOp: 'append' },
+    );
     test.appendText('Keep the newest user request verbatim.');
     const result = await test.engine.compactNow(test.agent, new AbortController().signal);
     expect(result).not.toBeNull();

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { PRESET_VARIANTS } from '../scripts/preset-variants.ts';
-import { Config, DEFAULT_METHOD_ORDER, resolveConfig } from './config.js';
+import { Config, DEFAULT_METHOD_ORDER, resolveConfig, toNativePolicy } from './config.js';
 
 interface PresetEntry {
   readonly id: string;
@@ -106,6 +106,34 @@ describe('plugin configuration', () => {
     expect(resolved.minCompressionRatio).toBe(3);
     // Nothing consumes it any more: the checkpoint budget is trigger-relative.
     expect(resolveConfig({}).minCompressionRatio).toBeUndefined();
+  });
+  it('accepts minSummaryTokens and pins retainTail when converting to native policy', () => {
+    const resolved = resolveConfig({ policy: { maxTokens: 4_096, minSummaryTokens: 1_024 } });
+    expect(resolved.policy.minSummaryTokens).toBe(1_024);
+    expect(toNativePolicy(resolved.policy)).toMatchObject({
+      maxTokens: 4_096,
+      minSummaryTokens: 1_024,
+      retainRatio: 0.18,
+      retainTail: true,
+    });
+  });
+  it.each([
+    [{ policy: { compactionRetries: 1 } }, /compactionRetries.*DSH 0\.4/],
+    [
+      { policy: { modelPolicies: [{ provider: 'a', model: 'b', compactionRetries: 1 }] } },
+      /modelPolicies\[0\]\.compactionRetries.*DSH 0\.4/,
+    ],
+    [{ policy: { retainTail: false } }, /pins retainTail=true/],
+    [{ policy: { quoteRatio: 0.2 } }, /quoted-dialogue mode/],
+    [{ policy: { quoteTokens: 0 } }, /quoted-dialogue mode/],
+  ])('rejects removed or unsupported DSH 0.4 fields %j', (config, message) => {
+    expect(() => resolveConfig(config)).toThrow(message);
+  });
+  it('keeps the loader result acceptable to the strict parser', () => {
+    const loaded = Config({
+      policy: { maxTokens: 4_096, minSummaryTokens: 1_024 },
+    });
+    expect(() => resolveConfig(loaded)).not.toThrow();
   });
   it.each([
     { methodOrder: [] },

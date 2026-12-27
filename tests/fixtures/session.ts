@@ -11,12 +11,16 @@ import {
   type SessionDataWriteOptions,
 } from '@deepseek-ai/dsh-session-data';
 import { Session as SessionStoreSession } from '@deepseek-ai/dsh-session-store';
+import {
+  requestContextStateDefinition,
+  requestHeaderStateDefinition,
+} from '@deepseek-ai/dsh-session-store/src/request-header.ts';
 import { toolHistoryStateDefinition } from '@deepseek-ai/dsh-session-store/src/tool-history.ts';
 
 /**
  * In-memory Session data for tests: no persistence provider, no cold opens.
  *
- * DSH 0.3 constructs a Session from writable Session data instead of the
+ * DSH 0.4 constructs a Session from writable Session data instead of the
  * removed `Session.create` static factory. Data binds the `sessionData` service
  * that created it, so this helper supplies one service per test context.
  */
@@ -26,6 +30,10 @@ class MemorySessionDataService extends SessionDataService {
     // The native summarizer reads `session.toolHistory()`, which needs the
     // Store's state definition even when no Store plugin is mounted.
     this.register(toolHistoryStateDefinition);
+    // DSH 0.4's pressure compaction reads the folded request header/context
+    // states before it can decide whether a route has a compactable range.
+    this.register(requestHeaderStateDefinition);
+    this.register(requestContextStateDefinition);
   }
 
   protected override async createData(

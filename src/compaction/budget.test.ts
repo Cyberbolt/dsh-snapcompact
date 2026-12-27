@@ -120,13 +120,21 @@ describe('checkpoint budget', () => {
 });
 
 const BASE_CONFIG: ResolvedConfig = {
-  thresholdRatio: 0.8,
-  headroomTokens: 65_536,
-  retainRatio: 0.16,
+  thresholdRatio: 0.9,
+  headroomTokens: 32_768,
+  retainTail: true,
+  retainRatio: 0.18,
+  quoteRatio: 0.16,
+  quoteTokens: 32_768,
+  quoteBeforeSummary: false,
+  includeFailedToolCalls: false,
   summarizationProvider: '',
   summarizationModel: '',
   maxTokens: 65_536,
-  compactionRetries: 1,
+  minSummaryTokens: 16_384,
+  maxSummaryOmissions: 3,
+  summaryToolResultLimits: { thresholdChars: 2_048, headChars: 1_536, tailChars: 448 },
+  maxPressureFailures: 3,
   maxOverflowRetries: 1,
   modelPolicies: [],
   auto: true,
@@ -136,9 +144,34 @@ describe('pressure budget compactable space', () => {
   it('reports the room left between the threshold and the retained tail', () => {
     expect(resolvePressureBudget(BASE_CONFIG, 200_000, 0)).toMatchObject({
       kind: 'ok',
-      thresholdTokens: 134_464,
-      retainTokens: 32_000,
-      compactableTokens: 102_464,
+      thresholdTokens: 167_232,
+      retainTokens: 36_000,
+      compactableTokens: 131_232,
+    });
+  });
+
+  it('does not deduct the output reservation from the trigger threshold', () => {
+    expect(resolvePressureBudget(BASE_CONFIG, 200_000, 64_000)).toMatchObject({
+      kind: 'ok',
+      thresholdTokens: 167_232,
+      retainTokens: 24_480,
+      compactableTokens: 142_752,
+      messageBudgetTokens: 136_000,
+    });
+  });
+
+  it('caps the threshold with headroom when the ratio is higher', () => {
+    expect(
+      resolvePressureBudget(
+        { thresholdRatio: 0.95, headroomTokens: 32_768, retainRatio: 0.19 },
+        100_000,
+        8_000,
+      ),
+    ).toMatchObject({
+      kind: 'ok',
+      thresholdTokens: 67_232,
+      retainTokens: 17_480,
+      compactableTokens: 49_752,
     });
   });
 
@@ -154,11 +187,11 @@ describe('pressure budget compactable space', () => {
 });
 
 describe('policy viability', () => {
-  it('rejects the 0.2 threshold with the native 0.16 tail', () => {
+  it('rejects the 0.2 threshold with the derived 0.18 tail', () => {
     const problems = collectPolicyViabilityProblems({ ...BASE_CONFIG, thresholdRatio: 0.2 }, 0.1);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('policy:');
-    expect(problems[0]).toContain('4%');
+    expect(problems[0]).toContain('2%');
     expect(problems[0]).toContain('guard.minCompactableRatio 0.1');
   });
 
@@ -178,17 +211,12 @@ describe('policy viability', () => {
   });
 
   it('skips the absolute token form because it depends on the window', () => {
+    const { retainRatio: _retainRatio, ...withoutRatio } = BASE_CONFIG;
+    void _retainRatio;
     const tokensConfig: ResolvedConfig = {
+      ...withoutRatio,
       thresholdRatio: 0.2,
-      headroomTokens: 65_536,
       retainTokens: 20_000,
-      summarizationProvider: '',
-      summarizationModel: '',
-      maxTokens: 65_536,
-      compactionRetries: 1,
-      maxOverflowRetries: 1,
-      modelPolicies: [],
-      auto: true,
     };
     expect(collectPolicyViabilityProblems(tokensConfig, 0.1)).toEqual([]);
   });
@@ -207,7 +235,7 @@ describe('policy viability', () => {
     );
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('modelPolicies[0] (a/tight)');
-    expect(problems[0]).toContain('4%');
+    expect(problems[0]).toContain('2%');
   });
 
   it('is disabled when the minimum is zero', () => {
@@ -224,6 +252,6 @@ describe('policy viability', () => {
         'a',
         'b',
       ),
-    ).toMatchObject({ thresholdRatio: 0.8, retainTokens: 4_096 });
+    ).toMatchObject({ thresholdRatio: 0.9, retainTokens: 4_096 });
   });
 });

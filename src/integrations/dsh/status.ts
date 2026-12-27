@@ -126,7 +126,7 @@ export async function formatStatus(
       const effectivePercent = Math.round((budget.thresholdTokens / contextWindow) * 100);
       const capNote =
         effectivePercent < configuredPercent - 1
-          ? `配置 ${configuredPercent}%；受输出预留/headroom 限制后占窗口 ${effectivePercent}%`
+          ? `配置 ${configuredPercent}%；受 headroom 限制后占窗口 ${effectivePercent}%`
           : `配置 ${configuredPercent}%`;
       lines.push(`触发阈值：${formatTokens(budget.thresholdTokens)} tokens（${capNote}）`);
       const retentionSource =
