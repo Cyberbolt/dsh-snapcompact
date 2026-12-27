@@ -64,9 +64,9 @@ window.__ModuleLoader__.load({
       presetVisualNative: '视觉 + 原生',
       presetNativeOnly: '仅原生',
       triggerTitle: '触发',
-      triggerHint: '上下文占用超过阈值时触发压缩。关闭自定义即沿用宿主原生策略（默认 0.8）。',
+      triggerHint: '上下文占用超过阈值时触发压缩。关闭自定义即沿用宿主原生策略（默认 0.9）。',
       thresholdCustom: '自定义触发阈值',
-      thresholdAuto: '自动 · 0.80',
+      thresholdAuto: '自动 · 0.90',
       retainTitle: '保留尾部',
       retainLegacy: '自定义',
       retainLegacyNote: '来自旧版设置。点击「恢复自动」后，尾部随触发阈值自动调整。',
@@ -131,9 +131,9 @@ window.__ModuleLoader__.load({
       presetNativeOnly: 'Native only',
       triggerTitle: 'Trigger',
       triggerHint:
-        'Compaction starts once context occupancy crosses the threshold. Turning the override off keeps the host policy default (0.8).',
+        'Compaction starts once context occupancy crosses the threshold. Turning the override off keeps the host policy default (0.9).',
       thresholdCustom: 'Custom trigger threshold',
-      thresholdAuto: 'Automatic · 0.80',
+      thresholdAuto: 'Automatic · 0.90',
       retainTitle: 'Retained tail',
       retainLegacy: 'Custom',
       retainLegacyNote:
@@ -377,7 +377,7 @@ window.__ModuleLoader__.load({
       // Mirrors GUARD_DEFAULTS.minCompactableRatio (config.ts) for a local hint;
       // the Host remains the authority and refuses to mount below the real value.
       const compactableWarning =
-        legacyRatio !== undefined && (draft.thresholdRatio ?? 0.8) - legacyRatio < 0.1;
+        legacyRatio !== undefined && (draft.thresholdRatio ?? 0.9) - legacyRatio < 0.1;
 
       function edit(key, value) {
         setDraft((previous) => ({ ...previous, [key]: value }));
@@ -720,7 +720,7 @@ window.__ModuleLoader__.load({
                   checked: thresholdCustom,
                   disabled: readOnly || busy,
                   onChange: (event) =>
-                    edit('thresholdRatio', event.target.checked ? 0.8 : undefined),
+                    edit('thresholdRatio', event.target.checked ? 0.9 : undefined),
                 }),
                 h('span', null, t('thresholdCustom')),
               ),

@@ -12,6 +12,8 @@ pnpm install --ignore-scripts
 
 The package has no install scripts. DSH packages are host-provided peers, so the development install supplies local types and the integration-test modules only.
 
+Development targets the DSH compatibility baseline declared in `scripts/compat.ts`. The install check packs the plugin and mounts it in a throwaway profile against that pinned baseline; CI repeats the check against the newest `next` host.
+
 ## Checks
 
 ```sh

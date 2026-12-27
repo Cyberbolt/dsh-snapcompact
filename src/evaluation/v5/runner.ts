@@ -14,7 +14,7 @@ import type {
   ToolSchema,
 } from '@deepseek-ai/dsh-llm';
 import type { SnapcompactConfig } from '../../config.js';
-import type { CompactionSummary } from '../../compaction/method.js';
+import type { CompactionInput, CompactionSummary } from '../../compaction/method.js';
 import type { Renderer } from '../../rendering/worker-client.js';
 import { buildVisualCheckpoint } from '../../compaction/visual-checkpoint.js';
 import {
@@ -493,7 +493,7 @@ export interface PrepareV5Options {
   readonly skipNative?: boolean;
   readonly onProgress?: (message: string) => void;
   readonly summarize: (
-    input: { readonly messages: readonly Message[] },
+    input: CompactionInput,
     agent: Agent,
     signal?: AbortSignal,
   ) => Promise<CompactionSummary>;
@@ -563,7 +563,7 @@ export async function prepareV5Arms(options: PrepareV5Options): Promise<Prepared
   } else
     try {
       const summary = await options.summarize(
-        { messages: options.fixture.messages },
+        { messages: options.fixture.messages, inputTokens: sourceTokens },
         options.agent,
         options.signal,
       );

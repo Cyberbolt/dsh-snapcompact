@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import type {} from '@deepseek-ai/dsh-token-meter';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import { BasicCompactionEngine } from '@deepseek-ai/dsh-compaction-basic';
-import type { LlmResolvedModelInfo, Message } from '@deepseek-ai/dsh-llm';
+import type { LlmResolvedModelInfo, Message, RequestMessage } from '@deepseek-ai/dsh-llm';
 import type { EpochHeader } from '@deepseek-ai/dsh-session';
 import { toNativePolicy } from '../config.js';
 import type { SnapcompactConfig, MethodName } from '../config.js';
@@ -27,6 +27,11 @@ import { soft } from './methods/soft.js';
 import type { Renderer } from '../rendering/worker-client.js';
 
 const methods: Record<MethodName, CompactionMethod> = { snapcompact, shake, soft };
+
+/** Request-only user inputs have no durable Session identity to index or render. */
+function isDurableMessage(message: RequestMessage): message is Message {
+  return 'id' in message && message.id !== undefined;
+}
 
 /** Memoize within one transaction only; a failed promise is also reused, not paid for repeatedly. */
 function once<T>(operation: () => Promise<T>): () => Promise<T> {
@@ -242,7 +247,8 @@ export class SnapcompactEngine extends BasicCompactionEngine {
     const session = agent.session;
     const visible = session.deriveMessages();
     const head = visible[0];
-    const sourceMessages = input.messages.filter(
+    const durable = input.messages.filter(isDurableMessage);
+    const sourceMessages = durable.filter(
       (message, index) => !(index === 0 && message.role === 'system' && message.id === head?.id),
     );
     const ids = new Set(sourceMessages.map((message) => message.id));

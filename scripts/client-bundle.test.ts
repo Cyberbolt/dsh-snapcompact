@@ -143,6 +143,17 @@ function readyForm(overrides: Record<string, unknown> = {}) {
 }
 
 describe('client bundle', () => {
+  it('uses the DSH 0.4 default trigger in the localized card copy', async () => {
+    const template = await readFile(
+      fileURLToPath(new URL('../client/client.template.js', import.meta.url)),
+      'utf8',
+    );
+    expect(template).toContain('默认 0.9');
+    expect(template).toContain('Automatic · 0.90');
+    expect(template).not.toContain('默认 0.8');
+    expect(template).not.toContain('Automatic · 0.80');
+  });
+
   it('registers the plugin-page settings card under the bundle name', async () => {
     const plugin = await loadClient();
     const { ctx, register } = fakeContext(readyForm());

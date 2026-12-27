@@ -1,15 +1,22 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type {} from '@deepseek-ai/dsh-attachment';
 import type {} from '@deepseek-ai/dsh-token-meter';
-import type { ContentBlock, Message, TokenUsage, ToolSchema } from '@deepseek-ai/dsh-llm';
+import type {
+  ContentBlock,
+  Message,
+  RequestMessage,
+  TokenUsage,
+  ToolSchema,
+} from '@deepseek-ai/dsh-llm';
 import type { SnapcompactConfig, MethodName } from '../config.js';
 import type { ImageRoute, ModelRoute } from '../budgeting/capabilities.js';
 import type { Renderer } from '../rendering/worker-client.js';
 
-/** Structural mirror of the pinned engine's sole protected extension seam. */
+/** Structural mirror of the DSH 0.4 engine's sole protected extension seam. */
 export interface CompactionInput {
-  readonly messages: readonly Message[];
+  readonly messages: readonly RequestMessage[];
   readonly tools?: readonly ToolSchema[];
+  readonly inputTokens: number;
 }
 
 export type CompactionSummary = {

@@ -13,9 +13,9 @@ budget:
   checkpointShare: 0.4
 policy:
   auto: true
-  thresholdRatio: 0.8
-  retainRatio: 0.16
-  headroomTokens: 65536
+  thresholdRatio: 0.9
+  retainRatio: 0.18
+  headroomTokens: 32768
 guard:
   # Refuse to mount when thresholdRatio - retainRatio is below this; 0 disables.
   minCompactableRatio: 0.1
@@ -51,8 +51,8 @@ The **Plugins → Snapcompact** page renders a settings card for the current pro
 | Control                  | Config path                              | Default                                     |
 | ------------------------ | ---------------------------------------- | ------------------------------------------- |
 | Method chain             | `methodOrder`                            | `[snapcompact, shake, soft]`                |
-| Custom trigger threshold | `policy.thresholdRatio`                  | unset (native default 0.8)                  |
-| Retained tail (hidden)   | `policy.retainRatio` (YAML only)         | derived: `thresholdRatio ÷ 5` (0.16 at 0.8) |
+| Custom trigger threshold | `policy.thresholdRatio`                  | unset (native default 0.9)                  |
+| Retained tail (hidden)   | `policy.retainRatio` (YAML only)         | derived: `thresholdRatio ÷ 5` (0.18 at 0.9) |
 | Frame size               | `rendering.width` and `rendering.height` | 1568                                        |
 | Maximum frames           | `rendering.maxFrames`                    | 40 (max 64; host cap wins)                  |
 | Externalize above        | `shakeThresholdChars`                    | 8192                                        |
@@ -63,6 +63,7 @@ Persistence and precedence:
 - A saved card value overrides the same key in preset YAML. `thresholdRatio` is the exception: until the custom threshold is enabled the key is absent, so a preset-level `policy.thresholdRatio` still applies.
 - The trigger slider's floor is 0.2, which only very large windows can afford. A profile that saved the old 0.2 minimum is now applied on mount instead of being dropped.
 - The retained tail is automatic: `retainRatio = thresholdRatio ÷ 5`. The card hides it and never writes it. Only a value saved by an older version remains visible, as one read-only “Custom” row with “Restore automatic” to unset it. `retainRatio` and `retainTokens` are still mutually exclusive: the strict parser rejects YAML that sets both.
+- Snapcompact pins native `retainTail: true`, so compaction keeps the newest original messages after the checkpoint instead of switching to DSH 0.4's quoted-dialogue form. Do not set `retainTail` yourself, and do not use the 0.4 quote-only policy fields; Snapcompact rejects them.
 - The engine is constructed when a session mounts the preset, so changes take effect for **new sessions**; `/snapcompact status` in an existing session keeps reporting its starting configuration.
 - The settings schema cannot express chain ordering, so a stored chain that is empty, repeated, or does not end in `soft` is ignored by the plugin; the strict parser remains the final gate.
 
@@ -72,9 +73,11 @@ Everything outside those keys stays YAML-only: the rest of `policy`, `guard`, `s
 
 ## Native policy
 
-`policy` is validated by `BasicCompactionEngine`. It supports thresholdRatio, headroomTokens, retainRatio/retainTokens (mutually exclusive), summarizationProvider/summarizationModel (a pair), maxTokens, compactionRetries, maxOverflowRetries, auto and modelPolicies. An empty object uses native defaults.
+`policy` is validated against the DSH 0.4 `BasicCompactionEngine` contract. Snapcompact exposes thresholdRatio, headroomTokens, retainRatio/retainTokens (mutually exclusive), summarizationProvider/summarizationModel (a pair), maxTokens, minSummaryTokens, maxOverflowRetries, summaryToolResultLimits, auto and modelPolicies. An empty object uses native defaults, and Snapcompact always adds `retainTail: true` when passing the policy to the native backend.
 
-Do not copy 65,536-token headroom to a small-window model without adjustment. The native backend validates capacity, output reservation and retained-tail budgets. The plugin additionally validates the gap between the threshold and the retained tail at mount time (see [retained tail and guards](#retained-tail-and-usefulness-guards)).
+`compactionRetries` was removed from DSH 0.4. A configuration that still contains `policy.compactionRetries` or a `modelPolicies[].compactionRetries` entry is rejected with a migration message; delete that key. DSH 0.4's quote-mode fields (`quoteRatio`, `quoteTokens`, `quoteBeforeSummary`, `includeFailedToolCalls`) and any explicit `retainTail` override are also rejected.
+
+Do not copy 32,768-token headroom to a small-window model without adjustment. The native backend validates capacity, the summary output floor (`minSummaryTokens`), and retained-tail budgets. The plugin additionally validates the gap between the threshold and the retained tail at mount time (see [retained tail and guards](#retained-tail-and-usefulness-guards)).
 
 ## Method chains and fallback order
 
@@ -100,14 +103,16 @@ Semantics that are easy to miss:
 Automatic compaction starts when measured request pressure reaches the routed model's threshold:
 
 ```text
-threshold   = floor(min(W × thresholdRatio, W − O − headroomTokens))
-retainRatio = thresholdRatio ÷ 5                 # when not set explicitly
+threshold   = floor(min(W × thresholdRatio, W − headroomTokens))
+retainRatio = thresholdRatio ÷ 5                 # effective ratio; 0.9 gives 0.18
 retain      = retainTokens ?? floor((W − O) × retainRatio)
 ```
 
-`W` is the adapter-declared context window, `O` the effective output reservation, and `headroomTokens` a capacity safety margin. `thresholdRatio` is a window fraction, not an absolute token count; small-window models usually need both a lower ratio and smaller headroom. `retainRatio`/`retainTokens` must stay below the threshold, or the native backend rejects that route.
+`W` is the adapter-declared context window, `O` the effective output reservation, and `headroomTokens` a capacity safety margin (native defaults are `0.9` and `32768`). `thresholdRatio` is a window fraction, not an absolute token count; small-window models usually need both a lower ratio and smaller headroom. Since DSH 0.4, the output reservation `O` does not reduce the trigger threshold; it sizes only the ratio-form retained tail. `retainRatio`/`retainTokens` must stay below the threshold, or the native backend rejects that route.
 
 The derived tail follows the trigger ratio, not the effective token count: when headroom caps the threshold, `retain` still scales with `thresholdRatio`, so its token share can exceed 1/5. `/snapcompact status` prints the resolved tail for the current route.
+
+DSH 0.4 also checks, when a route is first used, that the room above its trigger can fit at least `minSummaryTokens` of summary output. On a small window, raise headroom, lower the threshold, or lower `maxTokens`/`minSummaryTokens`. Snapcompact forwards `minSummaryTokens` to the native backend and `soft` keeps that native check.
 
 `/snapcompact status` resolves the exact route and prints current tokens, `W`, threshold tokens, retained tokens, the compactable space between them, the guard floors and whether pressure has crossed. That display mirrors the formula above for explanation only; the native engine remains the authority. Thresholds are configuration-time settings (reload required), and they never disable the host's overflow recovery.
 
@@ -211,4 +216,4 @@ Defaults use 1568×1568 frames, 40 frames per checkpoint (max 64), 16 MiB of gen
 
 Unknown pricing, visual failures or insufficient savings select another method. When every candidate fails, native failure logging preserves the selected history. Cancellation never falls through. A threshold/retention pair below the compactable floor refuses to mount, and a source below the earnings floor fails before any method runs.
 
-Snapcompact declares `^0.3.0-rc.1`: every 0.3.x host from that floor up to, but not including, `0.4.0` installs, and a 0.4 host is rejected until it is verified and the range is widened deliberately. CI install-checks the floor and the newest published 0.3.x prerelease on the `next` tag; because the host evaluates the range with `includePrerelease`, a 0.3.x prerelease host installs even where npm's own peer resolution would not count it as a match. The README names the supported line, this reference the range; the exact floor and every peer/dev pin derive from `DSH_BASELINE_VERSION` in `scripts/compat.ts`, and `scripts/check-package.ts` rejects a bare copy of it. Raising the floor drops every host below it, so raise it only when dropping support is intended, and keep a finite ceiling. Do not bypass the host check.
+Snapcompact declares `^0.4.0-rc.1`: every 0.4.x host from that floor up to, but not including, `0.5.0` installs, and a 0.5 host is rejected until it is verified and the range is widened deliberately. CI install-checks the floor and the newest published 0.4.x prerelease on the `next` tag; because the host evaluates the range with `includePrerelease`, a 0.4.x prerelease host installs even where npm's own peer resolution would not count it as a match. Hosts on the 0.3 line are now rejected; upgrade DSH to 0.4 or stay on the last 0.3-compatible Snapcompact release. The README names the supported line, this reference the range; the exact floor and every peer/dev pin derive from `DSH_BASELINE_VERSION` in `scripts/compat.ts`, and `scripts/check-package.ts` rejects a bare copy of it. Raising the floor drops every host below it, so raise it only when dropping support is intended, and keep a finite ceiling. Do not bypass the host check.

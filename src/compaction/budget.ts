@@ -58,9 +58,11 @@ export function resolveTargetPolicy(
 }
 
 /**
- * Mirror of the pinned backend's trigger formula:
- * `floor(min(W × ratio, W − O − headroom))`, with the retained tail below it.
- * The native engine remains the sole authority over when to compact.
+ * Mirror of the DSH 0.4 backend's trigger formula:
+ * `floor(min(W × ratio, W − headroom))`, with the retained tail below it.
+ * The output reservation `O` only sizes ratio-based retention because
+ * Snapcompact pins `retainTail: true`. The native engine remains the sole
+ * authority over when to compact.
  */
 export function resolvePressureBudget(
   policy: TargetPolicy,
@@ -74,19 +76,21 @@ export function resolvePressureBudget(
     return { kind: 'error', reason: `输出预留不是有效的非负整数（${reservedCompletionTokens}）` };
   }
   const messageBudgetTokens = contextWindow - reservedCompletionTokens;
-  if (messageBudgetTokens <= 0) {
-    return {
-      kind: 'error',
-      reason: `窗口 ${formatTokens(contextWindow)} 扣除输出预留 ${formatTokens(reservedCompletionTokens)} 后没有剩余消息预算`,
-    };
-  }
-  const pressureBudgetTokens = messageBudgetTokens - policy.headroomTokens;
-  if (pressureBudgetTokens <= 0) {
+  if (policy.retainTokens === undefined && messageBudgetTokens <= 0) {
     return {
       kind: 'error',
       reason:
         `窗口 ${formatTokens(contextWindow)} 扣除输出预留 ${formatTokens(reservedCompletionTokens)} ` +
-        `与 headroom ${formatTokens(policy.headroomTokens)} 后没有触发预算；` +
+        '后没有剩余消息预算，无法按 retainRatio 计算保留尾部',
+    };
+  }
+  const pressureBudgetTokens = contextWindow - policy.headroomTokens;
+  if (pressureBudgetTokens <= 0) {
+    return {
+      kind: 'error',
+      reason:
+        `窗口 ${formatTokens(contextWindow)} 扣除 headroom ${formatTokens(policy.headroomTokens)} ` +
+        '后没有触发预算；' +
         '请降低 headroomTokens 或换用更大窗口的模型',
     };
   }

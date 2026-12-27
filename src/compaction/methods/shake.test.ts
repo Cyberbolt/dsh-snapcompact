@@ -53,7 +53,7 @@ describe('recoverable local tool-output externalization', () => {
       throw new Error('Local shake must not invoke remote/render callbacks');
     };
     const result = await shake({
-      input: { messages },
+      input: { messages, inputTokens: 1_000 },
       sourceMessages: messages,
       sourceTokens: 1_000,
       checkpointTargetTokens: 500,
@@ -77,7 +77,7 @@ describe('recoverable local tool-output externalization', () => {
     expect(text.text.length).toBeLessThan(fullOutput.length);
     expect(fixture.adapter.calls).toHaveLength(0);
     const skipped = await shake({
-      input: { messages: messages.slice(0, 1) },
+      input: { messages: messages.slice(0, 1), inputTokens: 1_000 },
       sourceMessages: messages.slice(0, 1),
       sourceTokens: 1_000,
       checkpointTargetTokens: 500,

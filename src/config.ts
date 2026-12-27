@@ -65,6 +65,14 @@ export const SERIALIZATION_DEFAULTS = Object.freeze({
   maxCarriedImages: 4,
 });
 
+const summaryToolResultLimitsSchema = z
+  .strictObject({
+    thresholdChars: z.number().int().positive().optional(),
+    headChars: z.number().int().nonnegative().optional(),
+    tailChars: z.number().int().nonnegative().optional(),
+  })
+  .optional();
+
 const policyFields = {
   thresholdRatio: z.number().gt(0).lte(1).optional(),
   headroomTokens: z.number().int().nonnegative().optional(),
@@ -73,8 +81,9 @@ const policyFields = {
   summarizationProvider: z.string().optional(),
   summarizationModel: z.string().optional(),
   maxTokens: z.number().int().positive().optional(),
-  compactionRetries: z.number().int().nonnegative().optional(),
+  minSummaryTokens: z.number().int().positive().optional(),
   maxOverflowRetries: z.number().int().nonnegative().optional(),
+  summaryToolResultLimits: summaryToolResultLimitsSchema,
 };
 
 const configSchema = z
@@ -241,8 +250,54 @@ const configSchema = z
 
 export type SnapcompactConfig = z.infer<typeof configSchema>;
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Turn fields removed or unsupported in DSH 0.4 into migration guidance before
+ * the strict schema reports a generic unrecognized-key error.
+ */
+function rejectUnsupportedPolicyFields(input: unknown): void {
+  if (!isPlainRecord(input) || !isPlainRecord(input.policy)) return;
+  const scopes: [string, Record<string, unknown>][] = [['policy', input.policy]];
+  const routes = input.policy.modelPolicies;
+  if (Array.isArray(routes)) {
+    routes.forEach((route, index) => {
+      if (isPlainRecord(route)) scopes.push([`policy.modelPolicies[${index}]`, route]);
+    });
+  }
+  for (const [label, scope] of scopes) {
+    if ('compactionRetries' in scope) {
+      throw new Error(
+        `${label}.compactionRetries was removed from the DSH 0.4 compaction backend; ` +
+          'delete it from the Snapcompact configuration.',
+      );
+    }
+    if ('retainTail' in scope) {
+      throw new Error(
+        `Snapcompact pins retainTail=true for its exact-tail checkpoint contract; ` +
+          `remove ${label}.retainTail.`,
+      );
+    }
+    for (const key of [
+      'quoteRatio',
+      'quoteTokens',
+      'quoteBeforeSummary',
+      'includeFailedToolCalls',
+    ]) {
+      if (key in scope) {
+        throw new Error(
+          `Snapcompact does not use the DSH 0.4 quoted-dialogue mode; remove ${label}.${key}.`,
+        );
+      }
+    }
+  }
+}
+
 /** Semantic checks happen once, before any plugin registration or side effect. */
 export function resolveConfig(input: unknown): SnapcompactConfig {
+  rejectUnsupportedPolicyFields(input);
   return configSchema.parse(input ?? {});
 }
 
@@ -252,7 +307,7 @@ const numericPolicyKeys = [
   'retainRatio',
   'retainTokens',
   'maxTokens',
-  'compactionRetries',
+  'minSummaryTokens',
   'maxOverflowRetries',
 ] as const;
 const stringPolicyKeys = ['summarizationProvider', 'summarizationModel'] as const;
@@ -279,6 +334,17 @@ function copyPolicyFields(input: SnapcompactConfig['policy']): CompactionPolicyC
 export function toNativePolicy(input: SnapcompactConfig['policy']): BasicCompactionConfig {
   const policy = withDerivedRetention(input);
   const result: BasicCompactionConfig = copyPolicyFields(policy);
+  // Snapcompact's exact tail is part of its checkpoint contract. DSH 0.4
+  // defaults to quoting recent dialogue instead of retaining original messages.
+  result.retainTail = true;
+  if (policy.summaryToolResultLimits !== undefined) {
+    const limits = policy.summaryToolResultLimits;
+    result.summaryToolResultLimits = {
+      ...(limits.thresholdChars === undefined ? {} : { thresholdChars: limits.thresholdChars }),
+      ...(limits.headChars === undefined ? {} : { headChars: limits.headChars }),
+      ...(limits.tailChars === undefined ? {} : { tailChars: limits.tailChars }),
+    };
+  }
   if (policy.auto !== undefined) result.auto = policy.auto;
   if (policy.modelPolicies !== undefined) {
     result.modelPolicies = policy.modelPolicies.map((route) => ({

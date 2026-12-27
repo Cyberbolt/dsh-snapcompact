@@ -7,7 +7,7 @@
 [![npm](https://img.shields.io/npm/v/dsh-snapcompact?logo=npm&label=npm)](https://www.npmjs.com/package/dsh-snapcompact)
 [![downloads](https://img.shields.io/npm/dt/dsh-snapcompact?logo=npm&label=downloads)](https://www.npmjs.com/package/dsh-snapcompact)
 [![license](https://img.shields.io/badge/license-MIT-2ea44f)](https://github.com/Cyberbolt/dsh-snapcompact/blob/main/LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.3.x-1f485c)](https://github.com/Cyberbolt/dsh-snapcompact#install)
+[![DSH](https://img.shields.io/badge/DSH-0.4.x-1f485c)](https://github.com/Cyberbolt/dsh-snapcompact#install)
 [![stars](https://img.shields.io/github/stars/Cyberbolt/dsh-snapcompact?style=flat&logo=github&label=stars)](https://github.com/Cyberbolt/dsh-snapcompact)
 
 **DeepSeek Harness 上下文压缩插件：将 DSH 的会话历史渲染为图片，用图片代替文本摘要，保留更多信息并减少 token 消耗。**
@@ -20,7 +20,7 @@
 
 ## 安装
 
-需要 DSH `0.3.x` 和 Node.js 24.22.3+（或 26.13.1+）。
+需要 DSH `0.4.x` 和 Node.js 24.22.3+（或 26.13.1+）。Snapcompact 固定使用原生原始尾部保留模式（`retainTail: true`），不使用 DSH 0.4 的近期对话引用模式；如果旧配置里还有 `policy.compactionRetries`，请删除该键，因为 DSH 0.4 已移除它。
 
 1. 打开 **插件 → 添加插件**。
 2. 安装 `dsh-snapcompact`。
